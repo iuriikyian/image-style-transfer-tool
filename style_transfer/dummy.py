@@ -3,6 +3,7 @@ from time import sleep
 from task_utils import save_task_status
 
 def process(session_dir, session_id):
+    """test dummy processing"""
     records = []
     for i in range(10):
         records.append(dict(

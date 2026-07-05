@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from enum import Enum
 import json
 import glob
@@ -13,11 +14,20 @@ def get_session_dir(session_id: str, data_dir:str) -> str:
     return os.path.join(data_dir, session_id)
 
 # -- task data ---
-def load_task_data(session_dir) -> Any:
+@dataclass
+class TaskData:
+    model:str
+    epochs:int
+    epoch_size:int
+    content_weight: int
+    style_weight: int
+
+def load_task_data(session_dir) -> TaskData:
     """Load the task parameters (task.json) for a session."""
     task_path = os.path.join(session_dir, TASK_FILE)
     with open(task_path) as f:
-        return json.load(f)
+        data = json.load(f)
+    return TaskData(**data)
 
 def save_task_data(session_dir, params:dict) -> str:
     os.makedirs(session_dir, exist_ok=True)
@@ -74,3 +84,5 @@ def find_image(session_dir, img_type):
     """Find the path of the session's image file matching img_type (e.g. "content", "style")."""
     matches = glob.glob(os.path.join(session_dir, f"{img_type.value}.*"))
     return matches[0] if matches else None
+
+

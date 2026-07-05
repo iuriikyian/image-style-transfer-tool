@@ -1,9 +1,7 @@
 import argparse
 import os
-from time import sleep
 
-from task_utils import load_task_data, find_image, save_task_status, load_task_status
-from style_transfer.dummy import process as dummy_processing
+from style_transfer.vgg19_model import process
 
 def parse_args():
     parser = argparse.ArgumentParser()
@@ -11,28 +9,13 @@ def parse_args():
     parser.add_argument("--data_dir", required=True)
     return parser.parse_args()
 
-def run_processing(session_id, content_path, style_path, params, session_dir):
-    save_task_status(session_dir, dict(
-        session_id = session_id,
-        state="running",
-        metrics=[]
-    ))
-    dummy_processing(session_dir, session_id)
-    sleep(5)
-    status = load_task_status(session_dir)
-    status["state"]="finished"
-    save_task_status(session_dir, status)
+def run_processing(session_id, session_dir:str):
+    process(session_dir, session_id)
 
 def main():
     args = parse_args()
     session_dir = os.path.join(args.data_dir, args.session_id)
-
-    params = load_task_data(session_dir)
-    content_path = find_image(session_dir, "content")
-    style_path = find_image(session_dir, "style")
-
-    run_processing(args.session_id, content_path, style_path, params, session_dir)
-
+    run_processing(args.session_id, session_dir)
 
 if __name__ == "__main__":
     main()

@@ -1,7 +1,9 @@
+import os
 import pandas as pd
 from datetime import datetime
 import streamlit as st
 from streamlit_local_storage import LocalStorage
+import dataclasses
 
 from task_utils import (
     load_task_status, 
@@ -10,7 +12,8 @@ from task_utils import (
     run_task,
     ImageType,
     save_image,
-    find_image
+    find_image,
+    TaskData
 )
 
 DATA_DIR = "data"
@@ -76,27 +79,36 @@ with st.container():
     with result_img_col:
         st.text("Result image")
         result_placeholder = st.empty()
-        download_placeholder = st.empty()
 
         @st.fragment(run_every=2)
         def render_task_status():
-            if not st.session_state.get("task_is_running"):
-                result_placeholder.info("Result image will appear here.")
-                return
-
             try:
                 status = load_task_status(session_dir)
             except FileNotFoundError:
-                result_placeholder.info("Task starting...")
+                result_placeholder.info("Result image will appear here.")
                 return
 
             state = status.get("state")
             progress = status.get("progress")
-            if state == "finished":
+            metrics = status.get("metrics")
+
+            if state in ("finished", "error"):
                 st.session_state.task_is_running = False
-                result_placeholder.success("Style transfer complete.")
+
+            if metrics:
+                last_epoch = metrics[-1]
+                img_path = os.path.join(session_dir, last_epoch["target_image"])
+                caption = "Style transfer complete." if state == "finished" else f"Processing: {progress} ({state})"
+                result_placeholder.image(img_path, caption=caption, width="stretch")
+                with open(img_path, "rb") as f:
+                    st.download_button(
+                        "Download result image",
+                        data=f.read(),
+                        file_name=os.path.basename(img_path),
+                        mime="image/png",
+                        key=f"download_{last_epoch['epoch']}",
+                    )
             elif state == "error":
-                st.session_state.task_is_running = False
                 result_placeholder.error(status.get("message", "Style transfer failed."))
             else:
                 result_placeholder.info(f"Processing: {progress} ({state})")
@@ -107,11 +119,12 @@ with st.container():
     st.subheader("Parameters")
     parameters_col1, parameters_col2 = st.columns(2)
     with parameters_col1:
-        pretrained_model = st.selectbox("Pretrained model", ["vgg19", "vgg16"])
-        epochs = st.number_input("Transfer epochs", min_value=1, max_value=1000, value=100, step=1)
+        pretrained_model = st.selectbox("Pretrained model", ["vgg19",])
+        epochs = st.number_input("Transfer epochs", min_value=1, max_value=100, value=10, step=1)
+        epoch_size = st.number_input("Epoch size", min_value=10, max_value=500, value=100, step=10)
     with parameters_col2:
-        content_weight = st.number_input("Content weight", min_value=0.0, value=1.0, step=0.1)
-        style_weight = st.number_input("Style weight", min_value=0.0, value=1e6, step=1.0, format="%.2f")
+        content_weight = int(st.number_input("Content weight", min_value=1, value=1, step=1))
+        style_weight = int(st.number_input("Style weight", min_value=1, value=1000000, step=1, format="%d"))
 
     has_content_image = content_file is not None or find_image(session_dir, ImageType.CONTENT_IMG) is not None
     has_style_image = style_file is not None or find_image(session_dir, ImageType.STYLE_IMG) is not None
@@ -119,12 +132,13 @@ with st.container():
     if run:
         save_task_data(
             session_dir,
-            params=dict(
-                pretrained_model = pretrained_model,
+            params=dataclasses.asdict(TaskData(
+                model = pretrained_model,
                 epochs = epochs,
+                epoch_size=epoch_size,
                 content_weight = content_weight,
                 style_weight = style_weight
-            )
+            ))
         )
         run_task(session_id, data_dir=DATA_DIR)
         st.session_state.task_is_running = True
