@@ -1,9 +1,8 @@
 import numpy as np
-import pandas as pd
 from time import sleep
 from task_utils import save_task_status
 
-def dummy_processing(session_dir, session_id):
+def process(session_dir, session_id):
     records = []
     for i in range(10):
         records.append(dict(

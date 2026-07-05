@@ -3,13 +3,15 @@ from datetime import datetime
 import streamlit as st
 from streamlit_local_storage import LocalStorage
 
-
-from data_manager import (
+from task_utils import (
+    load_task_status, 
+    get_session_dir,
+    save_task_data,
+    run_task,
     ImageType,
     save_image,
-    find_image,
+    find_image
 )
-from task_manager import save_task_data, run_task, get_task_status
 
 DATA_DIR = "data"
 SESSION_ID_KEY = "style-transfer-session-id"
@@ -35,6 +37,9 @@ def start_new_session():
     st.session_state.uploader_key += 1
 
 session_id = st.session_state.session_id
+
+session_dir = get_session_dir(session_id, DATA_DIR)
+
 st.set_page_config(page_title="Image Style Transfer", layout="wide")
 st.title("Image Style Transfer")
 
@@ -52,9 +57,9 @@ with st.container():
         content_file = st.file_uploader("Content image", type=["png", "jpg", "jpeg"], key=f"content_{st.session_state.uploader_key}")
         if content_file is not None:
             st.image(content_file, width="stretch")
-            save_image(content_file.read(), content_file.type, ImageType.CONTENT_IMG, session_id, data_dir=DATA_DIR)
+            save_image(content_file.read(), content_file.type, ImageType.CONTENT_IMG, session_dir)
         else:
-            existing_content_path = find_image(ImageType.CONTENT_IMG, session_id, DATA_DIR)
+            existing_content_path = find_image(session_dir, ImageType.CONTENT_IMG)
             if existing_content_path:
                 st.image(existing_content_path, width="stretch")
 
@@ -62,9 +67,9 @@ with st.container():
         style_file = st.file_uploader("Style image", type=["png", "jpg", "jpeg"], key=f"style_{st.session_state.uploader_key}")
         if style_file is not None:
             st.image(style_file, width="stretch")
-            save_image(style_file.read(), style_file.type, ImageType.STYLE_IMG, session_id, data_dir=DATA_DIR)
+            save_image(style_file.read(), style_file.type, ImageType.STYLE_IMG, session_dir)
         else:
-            existing_style_path = find_image(ImageType.STYLE_IMG, session_id, DATA_DIR)
+            existing_style_path = find_image(session_dir, ImageType.STYLE_IMG)
             if existing_style_path:
                 st.image(existing_style_path, width="stretch")
             
@@ -80,7 +85,7 @@ with st.container():
                 return
 
             try:
-                status = get_task_status(session_id, data_dir=DATA_DIR)
+                status = load_task_status(session_dir)
             except FileNotFoundError:
                 result_placeholder.info("Task starting...")
                 return
@@ -108,19 +113,18 @@ with st.container():
         content_weight = st.number_input("Content weight", min_value=0.0, value=1.0, step=0.1)
         style_weight = st.number_input("Style weight", min_value=0.0, value=1e6, step=1.0, format="%.2f")
 
-    has_content_image = content_file is not None or find_image(ImageType.CONTENT_IMG, session_id, DATA_DIR) is not None
-    has_style_image = style_file is not None or find_image(ImageType.STYLE_IMG, session_id, DATA_DIR) is not None
+    has_content_image = content_file is not None or find_image(session_dir, ImageType.CONTENT_IMG) is not None
+    has_style_image = style_file is not None or find_image(session_dir, ImageType.STYLE_IMG) is not None
     run = st.button("Run style transfer", disabled=not (has_content_image and has_style_image))
     if run:
         save_task_data(
-            session_id=session_id,
+            session_dir,
             params=dict(
                 pretrained_model = pretrained_model,
                 epochs = epochs,
                 content_weight = content_weight,
                 style_weight = style_weight
-            ),
-            data_dir=DATA_DIR
+            )
         )
         run_task(session_id, data_dir=DATA_DIR)
         st.session_state.task_is_running = True
@@ -131,7 +135,7 @@ with st.container():
     @st.fragment(run_every=2)
     def render_metrics():
         try:
-            status = get_task_status(session_id, data_dir=DATA_DIR)
+            status = load_task_status(session_dir)
         except FileNotFoundError:
             return
         metrics = status.get("metrics")
