@@ -25,7 +25,6 @@ if "session_id" not in st.session_state:
     session_id = localStorage.getItem(SESSION_ID_KEY)
     if session_id is None:
         session_id = datetime.strftime(datetime.now(), "%Y-%m-%d_%H-%M-%S")
-        print(f"created session id: {session_id}")
         localStorage.setItem(SESSION_ID_KEY, session_id)
     st.session_state.session_id = session_id
 

@@ -123,7 +123,7 @@ def run_style_transfer(model, session_dir:str, content_image, style_image, task_
     content_features =  get_features(content_image, model)
     style_gram_features = create_style_gram_features(style_image, model)
     
-    target = create_target(content_image).to(select_device())
+    target = create_target(content_image)
     
     # set different weights for different layers of style
     style_weights = {'conv1_1': 1.,
@@ -171,8 +171,7 @@ def run_style_transfer(model, session_dir:str, content_image, style_image, task_
         ))
         status = load_task_status(session_dir)
         status["metrics"] = records
-        status["progress"] = f"{epoch} / {task_data.epochs}"
-        print(records)
+        status["progress"] = f"{epoch + 1} / {task_data.epochs}"
         save_task_status(session_dir, status)
       
 
